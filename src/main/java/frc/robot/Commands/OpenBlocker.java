@@ -4,26 +4,26 @@ import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.subsystems.blocker.Blocker;
 
 public class OpenBlocker extends Command {
-  private final Blocker m_Blocker;
+  private final Blocker m_blocker;
 
   public OpenBlocker(Blocker blocker) {
-    m_Blocker = blocker;
+    m_blocker = blocker;
 
     this.addRequirements(blocker);
   }
 
   @Override
   public void initialize() {
-    m_Blocker.open();
+    m_blocker.open();
   }
 
   @Override
   public boolean isFinished() {
-    return m_Blocker.hasEnded();
+    return m_blocker.isOpen();
   }
 
   @Override
   public void end(boolean interrupted) {
-    m_Blocker.stop();
+    m_blocker.stop();
   }
 }

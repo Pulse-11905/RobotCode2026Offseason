@@ -8,11 +8,13 @@ import static edu.wpi.first.units.Units.*;
 
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
+import edu.wpi.first.epilogue.Logged;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
+import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import frc.robot.Commands.CloseBlocker;
 import frc.robot.Commands.OpenBlocker;
@@ -20,7 +22,9 @@ import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.CommandSwerveDrivetrain;
 import frc.robot.subsystems.blocker.Blocker;
 
+@Logged
 public class RobotContainer {
+  private boolean willOpen = true;
   private double MaxSpeed =
       1.0 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
   private double MaxAngularRate =
@@ -30,7 +34,7 @@ public class RobotContainer {
   /* Setting up bindings for necessary control of the swerve drive platform */
   private final SwerveRequest.FieldCentric drive =
       new SwerveRequest.FieldCentric()
-          .withDeadband(MaxSpeed * 0.1)
+          .withDeadband(MaxSpeed * 0.03)
           .withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
           .withDriveRequestType(
               DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
@@ -40,11 +44,15 @@ public class RobotContainer {
   private final Telemetry logger = new Telemetry(MaxSpeed);
 
   private final CommandXboxController joystick = new CommandXboxController(0);
-  private final Blocker m_Blocker = new Blocker();
+  private final Blocker m_blocker = new Blocker();
   public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
 
   public RobotContainer() {
     configureBindings();
+  }
+
+  private double applyExponential(double stickValue) {
+    return (stickValue * stickValue) * Math.signum(stickValue);
   }
 
   private void configureBindings() {
@@ -56,9 +64,11 @@ public class RobotContainer {
             () ->
                 drive
                     .withVelocityX(
-                        -joystick.getLeftY() * MaxSpeed) // Drive forward with negative Y (forward)
+                        -applyExponential(joystick.getLeftY())
+                            * MaxSpeed) // Drive forward with negative Y (forward)
                     .withVelocityY(
-                        -joystick.getLeftX() * MaxSpeed) // Drive left with negative X (left)
+                        -applyExponential(joystick.getLeftX())
+                            * MaxSpeed) // Drive left with negative X (left)
                     .withRotationalRate(
                         -joystick.getRightX()
                             * MaxAngularRate) // Drive counterclockwise with negative X (left)
@@ -71,13 +81,13 @@ public class RobotContainer {
         .whileTrue(drivetrain.applyRequest(() -> idle).ignoringDisable(true));
 
     joystick.a().whileTrue(drivetrain.applyRequest(() -> brake));
-    joystick
-        .b()
-        .whileTrue(
-            drivetrain.applyRequest(
-                () ->
-                    point.withModuleDirection(
-                        new Rotation2d(-joystick.getLeftY(), -joystick.getLeftX()))));
+    // joystick
+    //     .b()
+    //     .whileTrue(
+    //         drivetrain.applyRequest(
+    //             () ->
+    //                 point.withModuleDirection(
+    //                     new Rotation2d(-joystick.getLeftY(), -joystick.getLeftX()))));
 
     // Run SysId routines when holding back/start and X/Y.
     // Note that each routine should be run exactly once in a single log.
@@ -86,12 +96,26 @@ public class RobotContainer {
     joystick.start().and(joystick.y()).whileTrue(drivetrain.sysIdQuasistatic(Direction.kForward));
     joystick.start().and(joystick.x()).whileTrue(drivetrain.sysIdQuasistatic(Direction.kReverse));
 
-    var notStartOrBackTrigger = joystick.start().or(joystick.back()).negate();
-    notStartOrBackTrigger.and(joystick.x()).whileTrue(new OpenBlocker(m_Blocker));
-    notStartOrBackTrigger.and(joystick.y()).whileTrue(new CloseBlocker(m_Blocker));
+    // var notStartOrBackTrigger = joystick.start().or(joystick.back()).negate();
+    // notStartOrBackTrigger.and(joystick.x()).whileTrue(new OpenBlocker(m_blocker));
+    // notStartOrBackTrigger.and(joystick.y()).whileTrue(new CloseBlocker(m_blocker));
+
+    joystick
+        .rightBumper()
+        .onFalse(
+            Commands.runOnce(
+                    () -> {
+                      willOpen = !willOpen;
+                    })
+                .ignoringDisable(true));
+
+    Trigger willOpenTrigger = new Trigger(() -> willOpen);
+
+    joystick.rightBumper().and(willOpenTrigger).whileTrue(new OpenBlocker(m_blocker));
+    joystick.rightBumper().and(willOpenTrigger.negate()).whileTrue(new CloseBlocker(m_blocker));
 
     // Reset the field-centric heading on left bumper press.
-    joystick.leftBumper().onTrue(drivetrain.runOnce(drivetrain::seedFieldCentric));
+    joystick.b().onTrue(drivetrain.runOnce(drivetrain::seedFieldCentric));
 
     drivetrain.registerTelemetry(logger::telemeterize);
   }
