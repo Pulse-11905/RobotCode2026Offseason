@@ -114,8 +114,8 @@ public class RobotContainer {
 
     Trigger willOpenTrigger = new Trigger(() -> willOpen);
 
-    joystick.R1().and(willOpenTrigger).whileTrue(new OpenBlocker(m_blocker));
-    joystick.R1().and(willOpenTrigger.negate()).whileTrue(new CloseBlocker(m_blocker));
+    joystick.R1().and(willOpenTrigger).onTrue(new OpenBlocker(m_blocker));
+    joystick.R1().and(willOpenTrigger.negate()).onTrue(new CloseBlocker(m_blocker));
 
     // Reset the field-centric heading on left bumper press.
     joystick.circle().onTrue(drivetrain.runOnce(drivetrain::seedFieldCentric));
