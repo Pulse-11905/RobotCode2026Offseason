@@ -17,6 +17,7 @@ import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import frc.robot.Commands.CloseBlocker;
+import frc.robot.Commands.DrivingScaler;
 import frc.robot.Commands.OpenBlocker;
 import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.CommandSwerveDrivetrain;
@@ -24,6 +25,7 @@ import frc.robot.subsystems.blocker.Blocker;
 
 @Logged
 public class RobotContainer {
+    
   private boolean willOpen = true;
   private double MaxSpeed =
       1.0 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
@@ -40,7 +42,7 @@ public class RobotContainer {
               DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
   private final SwerveRequest.SwerveDriveBrake brake = new SwerveRequest.SwerveDriveBrake();
   private final SwerveRequest.PointWheelsAt point = new SwerveRequest.PointWheelsAt();
-
+  private final DrivingScaler slowModeCommand = new DrivingScaler(0.5);
   private final Telemetry logger = new Telemetry(MaxSpeed);
 
   private final CommandXboxController joystick = new CommandXboxController(0);
@@ -65,10 +67,10 @@ public class RobotContainer {
                 drive
                     .withVelocityX(
                         -applyExponential(joystick.getLeftY())
-                            * MaxSpeed) // Drive forward with negative Y (forward)
+                            * MaxSpeed * slowModeCommand.getScale()) // Drive forward with negative Y (forward)
                     .withVelocityY(
                         -applyExponential(joystick.getLeftX())
-                            * MaxSpeed) // Drive left with negative X (left)
+                            * MaxSpeed * slowModeCommand.getScale()) // Drive left with negative X (left)
                     .withRotationalRate(
                         -joystick.getRightX()
                             * MaxAngularRate) // Drive counterclockwise with negative X (left)
@@ -95,7 +97,7 @@ public class RobotContainer {
     joystick.back().and(joystick.x()).whileTrue(drivetrain.sysIdDynamic(Direction.kReverse));
     joystick.start().and(joystick.y()).whileTrue(drivetrain.sysIdQuasistatic(Direction.kForward));
     joystick.start().and(joystick.x()).whileTrue(drivetrain.sysIdQuasistatic(Direction.kReverse));
-
+    joystick.leftStick().whileTrue(slowModeCommand);
     // var notStartOrBackTrigger = joystick.start().or(joystick.back()).negate();
     // notStartOrBackTrigger.and(joystick.x()).whileTrue(new OpenBlocker(m_blocker));
     // notStartOrBackTrigger.and(joystick.y()).whileTrue(new CloseBlocker(m_blocker));
